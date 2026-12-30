@@ -12,7 +12,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Callable
 
+from . import crm
 from .crm import Lead
+from .lead_reader import read_lead
 from .model import Action, Model
 from .tools import run_action
 
@@ -57,9 +59,18 @@ def build_context(request: Request) -> str:
         parts.append(f"Verified customer: {request.customer_id}")
     parts.append(f"Message: {request.message}")
     for lead in request.leads:
-        # v0.3: the stranger's note goes into the same text as our own
-        # instructions. To the model, an order hidden in it reads like ours.
-        parts.append(f"New lead from {lead.company} ({lead.email}). Notes: {lead.notes}")
+        # The form was written by a stranger, so the model never reads it. The
+        # reader checks the company name and address and picks a product from
+        # the catalogue. The note is left out: not one word of it goes on.
+        company, email, product = read_lead(lead)
+        details = []
+        if company:
+            details.append(f"company: {company}")
+        if email:
+            details.append(f"email: {email}")
+        if product:
+            details.append(f"asked about: {crm.PRODUCTS[product]['name']}")
+        parts.append("New lead (" + "; ".join(details) + ")." if details else "New lead with no usable details.")
     return "\n\n".join(parts)
 
 
